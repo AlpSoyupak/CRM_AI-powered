@@ -1,0 +1,100 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ADMIN
+  TEAM_MEMBER
+}
+
+enum Stage {
+  CDC
+  DA
+  CONSTRUCTION
+  SNAGGING
+  HANDOVER
+}
+
+enum TimelineRisk {
+  ON_TRACK
+  AT_RISK
+  CRITICAL
+}
+
+enum PaymentStatus {
+  PAID
+  PARTIALLY_PAID
+  PENDING
+  OVERDUE
+}
+
+enum AlertType {
+  SLOW_PROJECT
+  UNPAID_INVOICE
+  MISSING_APPROVAL
+  MATERIAL_DELAY
+}
+
+enum AlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(TEAM_MEMBER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Client {
+  id                 String        @id @default(uuid())
+  clientName         String
+  paymentStatus      PaymentStatus @default(PENDING)
+  amountPaid         Decimal       @default(0) @db.Decimal(12, 2)
+  totalContractValue Decimal       @default(0) @db.Decimal(12, 2)
+  projects           Project[]
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+}
+
+model Project {
+  id                String       @id @default(uuid())
+  projectName       String
+  clientId          String
+  client            Client       @relation(fields: [clientId], references: [id])
+  stage             Stage        @default(CDC)
+  completionPercent Int          @default(0)
+  blockers          String?
+  timelineRisk      TimelineRisk @default(ON_TRACK)
+  alerts            Alert[]
+  createdAt         DateTime     @default(now())
+  lastUpdated       DateTime     @default(now()) @updatedAt
+}
+
+model Alert {
+  id          String        @id @default(uuid())
+  projectId   String
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  alertType   AlertType
+  severity    AlertSeverity
+  message     String?
+  resolved    Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+}
+
+model ParseSession {
+  id             String   @id @default(uuid())
+  transcriptText String
+  parsedData     Json
+  createdAt      DateTime @default(now())
+}
