@@ -1,7 +1,17 @@
 import { useState, useEffect } from 'react';
+import { Pencil } from 'lucide-react';
 import api from '../lib/api';
 import { Client, PaymentStatus } from '../types';
 import { PaymentBadge, StageBadge } from '../components/RiskBadge';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { Progress } from '../components/ui/progress';
+import { Alert, AlertDescription } from '../components/ui/alert';
 
 function fmt(val: string | number) {
   return `£${Number(val).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
@@ -9,8 +19,7 @@ function fmt(val: string | number) {
 
 function pct(paid: string | number, total: string | number) {
   const t = Number(total);
-  if (t === 0) return 0;
-  return Math.round((Number(paid) / t) * 100);
+  return t === 0 ? 0 : Math.round((Number(paid) / t) * 100);
 }
 
 interface EditModalProps {
@@ -22,7 +31,7 @@ interface EditModalProps {
 function EditModal({ client, onClose, onSaved }: EditModalProps) {
   const [form, setForm] = useState({
     clientName: client.clientName,
-    paymentStatus: client.paymentStatus as PaymentStatus,
+    paymentStatus: client.paymentStatus,
     amountPaid: String(client.amountPaid),
     totalContractValue: String(client.totalContractValue),
   });
@@ -41,69 +50,58 @@ function EditModal({ client, onClose, onSaved }: EditModalProps) {
       });
       onSaved(res.data);
     } catch {
-      setError('Failed to save');
+      setError('Failed to save changes');
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-5">Edit Client</h2>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Client</DialogTitle>
+        </DialogHeader>
 
-        {error && <div className="mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
+        <div className="space-y-4 py-2">
+          {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
-        <div className="space-y-4">
-          <div>
-            <label className="label">Client Name</label>
-            <input className="input" value={form.clientName} onChange={(e) => setForm({ ...form, clientName: e.target.value })} />
+          <div className="space-y-2">
+            <Label>Client Name</Label>
+            <Input value={form.clientName} onChange={(e) => setForm({ ...form, clientName: e.target.value })} />
           </div>
-          <div>
-            <label className="label">Payment Status</label>
-            <select
-              className="input"
-              value={form.paymentStatus}
-              onChange={(e) => setForm({ ...form, paymentStatus: e.target.value as PaymentStatus })}
-            >
-              <option value="PAID">Paid</option>
-              <option value="PARTIALLY_PAID">Partially Paid</option>
-              <option value="PENDING">Pending</option>
-              <option value="OVERDUE">Overdue</option>
-            </select>
+
+          <div className="space-y-2">
+            <Label>Payment Status</Label>
+            <Select value={form.paymentStatus} onValueChange={(v) => setForm({ ...form, paymentStatus: v as PaymentStatus })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="PAID">Paid</SelectItem>
+                <SelectItem value="PARTIALLY_PAID">Partially Paid</SelectItem>
+                <SelectItem value="PENDING">Pending</SelectItem>
+                <SelectItem value="OVERDUE">Overdue</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
+
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label">Amount Paid (£)</label>
-              <input
-                className="input"
-                type="number"
-                min="0"
-                value={form.amountPaid}
-                onChange={(e) => setForm({ ...form, amountPaid: e.target.value })}
-              />
+            <div className="space-y-2">
+              <Label>Amount Paid (£)</Label>
+              <Input type="number" min="0" value={form.amountPaid} onChange={(e) => setForm({ ...form, amountPaid: e.target.value })} />
             </div>
-            <div>
-              <label className="label">Contract Value (£)</label>
-              <input
-                className="input"
-                type="number"
-                min="0"
-                value={form.totalContractValue}
-                onChange={(e) => setForm({ ...form, totalContractValue: e.target.value })}
-              />
+            <div className="space-y-2">
+              <Label>Contract Value (£)</Label>
+              <Input type="number" min="0" value={form.totalContractValue} onChange={(e) => setForm({ ...form, totalContractValue: e.target.value })} />
             </div>
           </div>
         </div>
 
-        <div className="flex gap-3 mt-6">
-          <button onClick={onClose} className="btn-secondary flex-1">Cancel</button>
-          <button onClick={handleSave} disabled={saving} className="btn-primary flex-1">
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </div>
-    </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={handleSave} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -126,11 +124,7 @@ export default function ClientsPage() {
   const overdueCount = clients.filter((c) => c.paymentStatus === 'OVERDUE').length;
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-700" />
-      </div>
-    );
+    return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>;
   }
 
   return (
@@ -138,103 +132,88 @@ export default function ClientsPage() {
       {editing && <EditModal client={editing} onClose={() => setEditing(null)} onSaved={handleSaved} />}
 
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Client Payment Tracking</h1>
-        <p className="text-sm text-gray-500 mt-1">Overview of all clients and their payment status</p>
+        <h1 className="text-2xl font-bold">Client Payment Tracking</h1>
+        <p className="text-sm text-muted-foreground mt-1">Payment status across all clients</p>
       </div>
 
-      {/* Summary cards */}
+      {/* Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="card p-5">
-          <div className="text-2xl font-bold text-gray-900">{clients.length}</div>
-          <div className="text-sm text-gray-600 mt-1">Total Clients</div>
-        </div>
-        <div className="card p-5">
-          <div className="text-2xl font-bold text-green-700">{fmt(totalPaid)}</div>
-          <div className="text-sm text-gray-600 mt-1">Total Received</div>
-        </div>
-        <div className="card p-5">
-          <div className="text-2xl font-bold text-gray-500">{fmt(totalContract - totalPaid)}</div>
-          <div className="text-sm text-gray-600 mt-1">Outstanding</div>
-        </div>
-        <div className="card p-5">
-          <div className="text-2xl font-bold text-red-600">{overdueCount}</div>
-          <div className="text-sm text-gray-600 mt-1">Overdue Accounts</div>
-        </div>
+        {[
+          { label: 'Total Clients',    value: clients.length },
+          { label: 'Total Received',   value: fmt(totalPaid) },
+          { label: 'Outstanding',      value: fmt(totalContract - totalPaid) },
+          { label: 'Overdue Accounts', value: overdueCount },
+        ].map(({ label, value }) => (
+          <Card key={label}>
+            <CardContent className="p-5">
+              <div className="text-2xl font-bold">{value}</div>
+              <div className="text-sm text-muted-foreground mt-0.5">{label}</div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
-      {/* Client table */}
-      <div className="card overflow-hidden">
-        <div className="px-5 py-4 border-b border-gray-100">
-          <h2 className="font-semibold text-gray-900">All Clients</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 text-left">
-                <th className="px-5 py-3 font-medium text-gray-600">Client</th>
-                <th className="px-5 py-3 font-medium text-gray-600">Status</th>
-                <th className="px-5 py-3 font-medium text-gray-600 text-right">Paid</th>
-                <th className="px-5 py-3 font-medium text-gray-600 text-right">Contract</th>
-                <th className="px-5 py-3 font-medium text-gray-600 text-right">Outstanding</th>
-                <th className="px-5 py-3 font-medium text-gray-600 min-w-[140px]">Paid %</th>
-                <th className="px-5 py-3 font-medium text-gray-600">Projects</th>
-                <th className="px-5 py-3 font-medium text-gray-600"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
+      {/* Table */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">All Clients</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Client</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Paid</TableHead>
+                <TableHead className="text-right">Contract</TableHead>
+                <TableHead className="text-right">Outstanding</TableHead>
+                <TableHead className="min-w-[140px]">Paid %</TableHead>
+                <TableHead>Projects</TableHead>
+                <TableHead></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {clients.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-gray-400">
-                    No clients yet.
-                  </td>
-                </tr>
+                <TableRow>
+                  <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">No clients yet.</TableCell>
+                </TableRow>
               ) : (
                 clients.map((client) => {
                   const outstanding = Number(client.totalContractValue) - Number(client.amountPaid);
                   const paid = pct(client.amountPaid, client.totalContractValue);
                   return (
-                    <tr
-                      key={client.id}
-                      className={`hover:bg-gray-50 ${client.paymentStatus === 'OVERDUE' ? 'bg-red-50/40' : ''}`}
-                    >
-                      <td className="px-5 py-3 font-medium text-gray-900">{client.clientName}</td>
-                      <td className="px-5 py-3"><PaymentBadge status={client.paymentStatus} /></td>
-                      <td className="px-5 py-3 text-right text-gray-700">{fmt(client.amountPaid)}</td>
-                      <td className="px-5 py-3 text-right text-gray-500">{fmt(client.totalContractValue)}</td>
-                      <td className={`px-5 py-3 text-right font-medium ${outstanding > 0 ? 'text-amber-700' : 'text-green-700'}`}>
+                    <TableRow key={client.id}>
+                      <TableCell className="font-medium">{client.clientName}</TableCell>
+                      <TableCell><PaymentBadge status={client.paymentStatus} /></TableCell>
+                      <TableCell className="text-right">{fmt(client.amountPaid)}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{fmt(client.totalContractValue)}</TableCell>
+                      <TableCell className={`text-right font-medium ${outstanding > 0 ? 'text-amber-700' : 'text-green-700'}`}>
                         {fmt(outstanding)}
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-2">
-                          <div className="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${paid === 100 ? 'bg-green-500' : paid >= 50 ? 'bg-amber-500' : 'bg-red-500'}`}
-                              style={{ width: `${paid}%` }}
-                            />
-                          </div>
-                          <span className="text-xs text-gray-500 w-7 text-right">{paid}%</span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="space-y-1">
+                          <Progress value={paid} className="h-1.5" />
+                          <span className="text-xs text-muted-foreground">{paid}%</span>
                         </div>
-                      </td>
-                      <td className="px-5 py-3">
+                      </TableCell>
+                      <TableCell>
                         <div className="flex flex-wrap gap-1">
-                          {client.projects?.map((p) => (
-                            <StageBadge key={p.id} stage={p.stage} />
-                          ))}
+                          {client.projects?.map((p) => <StageBadge key={p.id} stage={p.stage} />)}
                         </div>
-                      </td>
-                      <td className="px-5 py-3">
-                        <button onClick={() => setEditing(client)} className="btn-secondary text-xs px-3 py-1">
-                          Edit
-                        </button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell>
+                        <Button variant="ghost" size="icon" onClick={() => setEditing(client)}>
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
                   );
                 })
               )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
   );
 }
