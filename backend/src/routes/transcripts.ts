@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs/promises';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
-import { parseTranscript } from '../services/claude.service';
+import { parseTranscript } from '../services/ai.service';
 import { AuthRequest, ParsedProject, ParsedAlert } from '../types';
 import { Stage, TimelineRisk, AlertType, AlertSeverity, PaymentStatus } from '@prisma/client';
 

@@ -20,7 +20,10 @@ services:
     environment:
       DATABASE_URL: postgresql://crm_user:${DB_PASSWORD:-crm_secure_password}@db:5432/crm_db
       JWT_SECRET: ${JWT_SECRET:-changeme_use_a_long_random_string}
+      AI_PROVIDER: ${AI_PROVIDER:-claude}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
       EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
       EMAIL_PORT: ${EMAIL_PORT:-587}
       EMAIL_USER: ${EMAIL_USER:-}

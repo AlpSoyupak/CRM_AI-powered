@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { Upload, Loader2, Sparkles, FileText } from 'lucide-react';
 import api from '../lib/api';
@@ -27,6 +27,12 @@ Project: Williams Renovation
 - Almost done – 92% complete, in Snagging phase
 - No blockers, all payments received (£195,000 full contract)
 - Risk: On-Track`;
+
+const PROVIDER_LABELS: Record<string, string> = {
+  claude: 'Claude',
+  gemini: 'Gemini',
+  groq: 'Groq',
+};
 
 function ResultCard({ result }: { result: ParseResult }) {
   return (
@@ -109,6 +115,13 @@ export default function TranscriptPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<ParseResult | null>(null);
+  const [aiProvider, setAiProvider] = useState('');
+
+  useEffect(() => {
+    api.get<{ aiProvider: string }>('/config').then((res) => setAiProvider(res.data.aiProvider)).catch(() => {});
+  }, []);
+
+  const providerLabel = PROVIDER_LABELS[aiProvider] ?? 'AI';
 
   const parse = async (transcriptText: string) => {
     setError('');
@@ -163,7 +176,7 @@ export default function TranscriptPage() {
       <div>
         <h1 className="text-2xl font-bold">Parse Meeting Transcript</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Claude AI reads your Monday meeting and updates all projects automatically.
+          {providerLabel ? `${providerLabel} AI` : 'AI'} reads your Monday meeting and updates all projects automatically.
         </p>
       </div>
 
@@ -208,9 +221,9 @@ export default function TranscriptPage() {
             <span className="text-xs text-muted-foreground">{text.length} characters</span>
             <Button onClick={() => parse(text)} disabled={loading || !text.trim()}>
               {loading ? (
-                <><Loader2 className="w-4 h-4 animate-spin" /> Parsing with Claude…</>
+                <><Loader2 className="w-4 h-4 animate-spin" /> Parsing with {providerLabel}…</>
               ) : (
-                <><Sparkles className="w-4 h-4" /> Parse with Claude</>
+                <><Sparkles className="w-4 h-4" /> Parse with {providerLabel}</>
               )}
             </Button>
           </div>
